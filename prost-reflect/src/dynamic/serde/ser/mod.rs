@@ -1,5 +1,7 @@
 mod wkt;
 
+use std::ops::Deref;
+
 use base64::{display::Base64Display, prelude::BASE64_STANDARD};
 
 use serde::ser::{Serialize, SerializeMap, SerializeSeq, Serializer};
@@ -12,7 +14,36 @@ use crate::{
 
 struct SerializeWrapper<'a, T> {
     value: &'a T,
+    options: SerializationContext<'a>,
+}
+
+const MAX_SERIALIZATION_DEPTH: usize = 64;
+
+#[derive(Clone, Copy)]
+struct SerializationContext<'a> {
     options: &'a SerializeOptions,
+    depth: usize,
+}
+
+impl SerializationContext<'_> {
+    fn enter<E: serde::ser::Error>(self) -> Result<Self, E> {
+        if self.depth >= MAX_SERIALIZATION_DEPTH {
+            Err(E::custom("message serialization nesting limit exceeded"))
+        } else {
+            Ok(Self {
+                depth: self.depth + 1,
+                ..self
+            })
+        }
+    }
+}
+
+impl Deref for SerializationContext<'_> {
+    type Target = SerializeOptions;
+
+    fn deref(&self) -> &Self::Target {
+        self.options
+    }
 }
 
 pub(super) fn serialize_message<S>(
@@ -25,7 +56,7 @@ where
 {
     SerializeWrapper {
         value: message,
-        options,
+        options: SerializationContext { options, depth: 0 },
     }
     .serialize(serializer)
 }
@@ -35,12 +66,13 @@ impl Serialize for SerializeWrapper<'_, DynamicMessage> {
     where
         S: Serializer,
     {
+        let options = self.options.enter()?;
         let message_desc = self.value.descriptor();
         if let Some(serialize) = wkt::get_well_known_type_serializer(message_desc.full_name()) {
-            serialize(self.value, serializer, self.options)
+            serialize(self.value, serializer, options)
         } else {
             let mut map = serializer.serialize_map(None)?;
-            serialize_dynamic_message_fields(&mut map, self.value, self.options)?;
+            serialize_dynamic_message_fields(&mut map, self.value, options)?;
             map.end()
         }
     }
@@ -49,7 +81,7 @@ impl Serialize for SerializeWrapper<'_, DynamicMessage> {
 fn serialize_dynamic_message_fields<S>(
     map: &mut S,
     value: &DynamicMessage,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<(), S::Error>
 where
     S: SerializeMap,
@@ -164,8 +196,13 @@ impl<'a> Serialize for SerializeWrapper<'a, ValueAndKind<'a>> {
                     serializer.serialize_i32(*number)
                 }
             }
-            Value::Message(message) => message.serialize_with_options(serializer, self.options),
+            Value::Message(message) => SerializeWrapper {
+                value: message,
+                options: self.options,
+            }
+            .serialize(serializer),
             Value::List(values) => {
+                let options = self.options.enter()?;
                 let mut list = serializer.serialize_seq(Some(values.len()))?;
                 for value in values {
                     list.serialize_element(&SerializeWrapper {
@@ -173,12 +210,13 @@ impl<'a> Serialize for SerializeWrapper<'a, ValueAndKind<'a>> {
                             value,
                             kind: self.value.kind,
                         },
-                        options: self.options,
+                        options,
                     })?;
                 }
                 list.end()
             }
             Value::Map(values) => {
+                let options = self.options.enter()?;
                 let value_kind = match self.value.kind {
                     Kind::Message(message) if message.is_map_entry() => {
                         message.map_entry_value_field().kind()
@@ -194,14 +232,14 @@ impl<'a> Serialize for SerializeWrapper<'a, ValueAndKind<'a>> {
                     map.serialize_entry(
                         &SerializeWrapper {
                             value: key,
-                            options: self.options,
+                            options,
                         },
                         &SerializeWrapper {
                             value: &ValueAndKind {
                                 value,
                                 kind: &value_kind,
                             },
-                            options: self.options,
+                            options,
                         },
                     )?;
                 }
