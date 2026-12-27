@@ -18,9 +18,12 @@ use crate::{
     DynamicMessage, EnumDescriptor, FieldDescriptor, Kind, MapKey, MessageDescriptor, Value,
 };
 
+const MAX_NESTING_DEPTH: usize = 64;
+
 pub(in crate::dynamic::text_format) struct Parser<'a> {
     lexer: Lexer<'a, Token<'a>>,
     peek: Option<Result<(Token<'a>, Span), ParseErrorKind>>,
+    nesting_depth: usize,
 }
 
 enum FieldName {
@@ -34,6 +37,7 @@ impl<'a> Parser<'a> {
         Parser {
             lexer: Token::lexer(input),
             peek: None,
+            nesting_depth: 0,
         }
     }
 
@@ -54,6 +58,21 @@ impl<'a> Parser<'a> {
             _ => self.unexpected_token("'{' or '<'")?,
         };
 
+        if self.nesting_depth >= MAX_NESTING_DEPTH {
+            return Err(ParseErrorKind::NestingLimitExceeded { span: start });
+        }
+        self.nesting_depth += 1;
+        let result = self.parse_message_value_inner(message, terminator, start);
+        self.nesting_depth -= 1;
+        result
+    }
+
+    fn parse_message_value_inner(
+        &mut self,
+        message: &mut DynamicMessage,
+        terminator: Token<'a>,
+        start: Span,
+    ) -> Result<Span, ParseErrorKind> {
         loop {
             match self.peek()? {
                 Some((Token::Ident(_) | Token::LeftBracket, _)) => self.parse_field(message)?,

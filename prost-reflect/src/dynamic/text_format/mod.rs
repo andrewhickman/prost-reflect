@@ -26,6 +26,8 @@ pub struct FormatOptions {
 impl DynamicMessage {
     /// Parse a [`DynamicMessage`] from the given message encoded using the [text format](https://developers.google.com/protocol-buffers/docs/text-format-spec).
     ///
+    /// Input may contain at most 64 nested message values, including expanded `Any` values.
+    ///
     /// # Examples
     ///
     /// ```
@@ -44,6 +46,8 @@ impl DynamicMessage {
     }
 
     /// Merges the given message encoded using the [text format](https://developers.google.com/protocol-buffers/docs/text-format-spec) into this message.
+    ///
+    /// Input may contain at most 64 nested message values, including expanded `Any` values.
     ///
     /// # Examples
     ///

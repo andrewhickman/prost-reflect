@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Return a parse error for text-format messages with more than 64 nested message values, including expanded `Any` values.
+
 ## [0.16.5](https://github.com/andrewhickman/prost-reflect/compare/prost-reflect-v0.16.4...prost-reflect-v0.16.5) - 2026-07-09
 
 ### Fixed

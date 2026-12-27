@@ -33,6 +33,10 @@ impl ParseError {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "miette", derive(miette::Diagnostic))]
 pub(crate) enum ParseErrorKind {
+    NestingLimitExceeded {
+        #[cfg_attr(feature = "miette", label("nesting limit reached"))]
+        span: Span,
+    },
     InvalidToken {
         #[cfg_attr(feature = "miette", label("found here"))]
         span: Span,
@@ -117,6 +121,9 @@ pub(crate) enum ParseErrorKind {
 impl Display for ParseErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            ParseErrorKind::NestingLimitExceeded { .. } => {
+                write!(f, "message nesting limit exceeded")
+            }
             ParseErrorKind::InvalidToken { .. } => write!(f, "invalid token"),
             ParseErrorKind::InvalidStringCharacters { .. } => write!(f, "invalid string character"),
             ParseErrorKind::InvalidStringEscape { .. } => write!(f, "invalid string escape"),
