@@ -18,6 +18,25 @@ use crate::{
 };
 
 #[test]
+fn negative_zero_presence() {
+    let descriptor = Scalars::default().descriptor();
+    let mut message = DynamicMessage::new(descriptor.clone());
+    message.set_field_by_name("double", Value::F64(0.0));
+    message.set_field_by_name("float", Value::F32(0.0));
+    assert!(!message.has_field_by_name("double"));
+    assert!(!message.has_field_by_name("float"));
+    assert_eq!(message.encoded_len(), 0);
+
+    // Fields 1 (double) and 2 (float), with just the sign bit set.
+    let bytes = [0x09, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x15, 0, 0, 0, 0x80];
+    let decoded = DynamicMessage::decode(descriptor, &bytes[..]).unwrap();
+    assert!(decoded.has_field_by_name("double"));
+    assert!(decoded.has_field_by_name("float"));
+    assert_eq!(decoded.encoded_len(), bytes.len());
+    assert_eq!(decoded.encode_to_vec(), bytes);
+}
+
+#[test]
 fn clear_message() {
     let mut dynamic = Scalars {
         double: 1.1,

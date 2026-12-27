@@ -619,17 +619,26 @@ impl Value {
 
     /// Returns `true` if this is the default value for the given protobuf field.
     pub fn is_default_for_field(&self, field_desc: &FieldDescriptor) -> bool {
-        *self == Value::default_value_for_field(field_desc)
+        self.matches_default(&field_desc.default_value())
     }
 
     /// Returns `true` if this is the default value for the given protobuf extension field.
     pub fn is_default_for_extension(&self, extension_desc: &ExtensionDescriptor) -> bool {
-        *self == Value::default_value_for_extension(extension_desc)
+        self.matches_default(&extension_desc.default_value())
     }
 
     /// Returns `true` if this is the default value for the given protobuf type `kind`.
     pub fn is_default(&self, kind: &Kind) -> bool {
-        *self == kind.default_value()
+        self.matches_default(&kind.default_value())
+    }
+
+    fn matches_default(&self, default: &Value) -> bool {
+        // Protobuf distinguishes the signs of zero for implicit presence.
+        match (self, default) {
+            (Value::F32(v), Value::F32(d)) if *v == 0.0 => v.to_bits() == d.to_bits(),
+            (Value::F64(v), Value::F64(d)) if *v == 0.0 => v.to_bits() == d.to_bits(),
+            _ => self == default,
+        }
     }
 
     /// Returns `true` if this value can be set for a given field.
