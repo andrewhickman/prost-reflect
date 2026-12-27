@@ -125,6 +125,8 @@ impl FormatOptions {
     ///
     /// If set to `false`, unknown fields will be printed. The protobuf format does not include type information,
     /// so the formatter will attempt to infer types.
+    /// Type inference stops after 64 nested messages or unknown-field sets; remaining bytes are
+    /// printed as an escaped string, preserving their contents.
     ///
     /// The default value is `true`.
     ///
@@ -172,6 +174,8 @@ impl FormatOptions {
     }
 
     /// Whether to use the expanded form of the `google.protobuf.Any` type.
+    /// Expansion stops after 64 nested messages or unknown-field sets. At that point, the ordinary
+    /// `type_url` and escaped `value` fields are printed, preserving the complete message.
     ///
     /// If set to `true`, `Any` fields will use an expanded form:
     ///

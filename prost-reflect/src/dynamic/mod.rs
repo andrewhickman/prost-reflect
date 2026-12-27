@@ -1122,6 +1122,8 @@ pub(crate) fn fmt_string(f: &mut impl fmt::Write, bytes: &[u8]) -> fmt::Result {
 
 impl fmt::Display for DynamicMessage {
     /// Formats this message using the protobuf text format.
+    /// Expansion of `google.protobuf.Any` stops after 64 nested messages; deeper values retain
+    /// their ordinary `type_url` and escaped `value` fields.
     ///
     /// # Examples
     ///
