@@ -7,18 +7,17 @@ use crate::{
         get_type_url_message_name,
         serde::{
             case::snake_case_to_camel_case, check_duration, check_timestamp, is_well_known_type,
-            SerializeOptions,
         },
         DynamicMessage,
     },
     ReflectMessage,
 };
 
-use super::{serialize_dynamic_message_fields, SerializeWrapper};
+use super::{serialize_dynamic_message_fields, SerializationContext, SerializeWrapper};
 
 #[allow(type_alias_bounds)]
 type WellKnownTypeSerializer<S: Serializer> =
-    fn(&DynamicMessage, S, &SerializeOptions) -> Result<S::Ok, S::Error>;
+    fn(&DynamicMessage, S, SerializationContext<'_>) -> Result<S::Ok, S::Error>;
 
 pub fn get_well_known_type_serializer<S>(full_name: &str) -> Option<WellKnownTypeSerializer<S>>
 where
@@ -52,7 +51,7 @@ where
 fn serialize_any<S>(
     msg: &DynamicMessage,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -86,7 +85,7 @@ where
     } else {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("@type", &raw.type_url)?;
-        serialize_dynamic_message_fields(&mut map, &payload_message, options)?;
+        serialize_dynamic_message_fields(&mut map, &payload_message, options.enter()?)?;
         map.end()
     }
 }
@@ -94,7 +93,7 @@ where
 fn serialize_timestamp<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -109,7 +108,7 @@ where
 fn serialize_duration<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -124,7 +123,7 @@ where
 fn serialize_float<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -137,7 +136,7 @@ where
 fn serialize_double<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -150,7 +149,7 @@ where
 fn serialize_int32<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -163,7 +162,7 @@ where
 fn serialize_int64<S>(
     msg: &DynamicMessage,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -180,7 +179,7 @@ where
 fn serialize_uint32<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -193,7 +192,7 @@ where
 fn serialize_uint64<S>(
     msg: &DynamicMessage,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -210,7 +209,7 @@ where
 fn serialize_bool<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -223,7 +222,7 @@ where
 fn serialize_string<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -236,7 +235,7 @@ where
 fn serialize_bytes<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -249,7 +248,7 @@ where
 fn serialize_field_mask<S>(
     msg: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -279,7 +278,7 @@ where
 fn serialize_empty<S>(
     _: &DynamicMessage,
     serializer: S,
-    _options: &SerializeOptions,
+    _options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -290,7 +289,7 @@ where
 fn serialize_value<S>(
     msg: &DynamicMessage,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -303,7 +302,7 @@ where
 fn serialize_struct<S>(
     msg: &DynamicMessage,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -316,7 +315,7 @@ where
 fn serialize_list<S>(
     msg: &DynamicMessage,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -331,14 +330,14 @@ impl Serialize for SerializeWrapper<'_, prost_types::Value> {
     where
         S: Serializer,
     {
-        serialize_value_inner(self.value, serializer, self.options)
+        serialize_value_inner(self.value, serializer, self.options.enter()?)
     }
 }
 
 fn serialize_value_inner<S>(
     raw: &prost_types::Value,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -368,7 +367,7 @@ where
 fn serialize_struct_inner<S>(
     raw: &prost_types::Struct,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -383,7 +382,7 @@ where
 fn serialize_list_inner<S>(
     raw: &prost_types::ListValue,
     serializer: S,
-    options: &SerializeOptions,
+    options: SerializationContext<'_>,
 ) -> Result<S::Ok, S::Error>
 where
     S: Serializer,

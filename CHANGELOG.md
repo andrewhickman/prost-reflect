@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Limit JSON serialization to 64 nested messages or containers, sharing the limit across expanded `Any` payloads.
+
 ## [0.16.5](https://github.com/andrewhickman/prost-reflect/compare/prost-reflect-v0.16.4...prost-reflect-v0.16.5) - 2026-07-09
 
 ### Fixed

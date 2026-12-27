@@ -12,6 +12,8 @@ use crate::{DynamicMessage, MessageDescriptor};
 /// Options to control serialization of messages.
 ///
 /// Used by [`DynamicMessage::serialize_with_options()`].
+/// Serialization returns the serializer's error after 64 nested messages or containers,
+/// including messages decoded from `google.protobuf.Any` values.
 #[derive(Debug, Clone)]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 pub struct SerializeOptions {
