@@ -197,6 +197,7 @@ impl fmt::Display for UnknownField {
     /// Formats this unknown field using the protobuf text format.
     ///
     /// The protobuf format does not include type information, so the formatter will attempt to infer types.
+    /// Inference stops after 64 nested unknown-field sets; deeper bytes are printed as an escaped string.
     ///
     /// # Examples
     ///

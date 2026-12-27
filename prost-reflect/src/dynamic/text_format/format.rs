@@ -12,10 +12,14 @@ use crate::{
     DynamicMessage, Kind, MapKey, Value,
 };
 
+// Optional decoding while formatting must share a limit across all nested values.
+const MAX_EXPANSION_DEPTH: usize = 64;
+
 pub(in crate::dynamic) struct Writer<'a, W> {
     options: FormatOptions,
     f: &'a mut W,
     indent_level: u32,
+    nesting_depth: usize,
 }
 
 impl<'a, W> Writer<'a, W>
@@ -27,11 +31,12 @@ where
             options,
             f,
             indent_level: 0,
+            nesting_depth: 0,
         }
     }
 
     pub fn fmt_message(&mut self, message: &DynamicMessage) -> fmt::Result {
-        if self.options.expand_any {
+        if self.options.expand_any && self.nesting_depth < MAX_EXPANSION_DEPTH {
             if let Some((type_url, body)) = as_any(message) {
                 self.f.write_char('[')?;
                 self.f.write_str(&type_url)?;
@@ -103,13 +108,13 @@ where
                     self.f.write_char('{')?;
                     self.indent_level += 2;
                     self.fmt_newline()?;
-                    self.fmt_message(message)?;
+                    self.with_nesting(|this| this.fmt_message(message))?;
                     self.indent_level -= 2;
                     self.fmt_newline()?;
                     self.f.write_char('}')
                 } else {
                     self.f.write_char('{')?;
-                    self.fmt_message(message)?;
+                    self.with_nesting(|this| this.fmt_message(message))?;
                     self.f.write_char('}')
                 }
             }
@@ -203,7 +208,7 @@ where
                 write!(self.f, "0x{:016x}", u64::from_le_bytes(*bytes))
             }
             UnknownFieldValue::LengthDelimited(bytes) => {
-                if !bytes.is_empty() {
+                if self.nesting_depth < MAX_EXPANSION_DEPTH && !bytes.is_empty() {
                     if let Ok(set) = UnknownFieldSet::decode(bytes.clone()) {
                         self.fmt_padding()?;
                         return self.fmt_unknown_field_set(&set);
@@ -228,19 +233,26 @@ where
             self.f.write_char('{')?;
             self.indent_level += 2;
             self.fmt_newline()?;
-            self.fmt_delimited(set.iter(), Writer::fmt_unknown_field)?;
+            self.with_nesting(|this| this.fmt_delimited(set.iter(), Writer::fmt_unknown_field))?;
             self.indent_level -= 2;
             self.fmt_newline()?;
             self.f.write_char('}')
         } else {
             self.f.write_char('{')?;
-            self.fmt_delimited(set.iter(), Writer::fmt_unknown_field)?;
+            self.with_nesting(|this| this.fmt_delimited(set.iter(), Writer::fmt_unknown_field))?;
             self.f.write_char('}')
         }
     }
 
     fn fmt_string(&mut self, bytes: &[u8]) -> fmt::Result {
         fmt_string(&mut self.f, bytes)
+    }
+
+    fn with_nesting(&mut self, f: impl FnOnce(&mut Self) -> fmt::Result) -> fmt::Result {
+        self.nesting_depth += 1;
+        let result = f(self);
+        self.nesting_depth -= 1;
+        result
     }
 
     fn fmt_delimited<T>(
